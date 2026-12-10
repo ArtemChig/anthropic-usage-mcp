@@ -4,11 +4,10 @@ An MCP server that lets Claude check your Claude subscription's rate-limit windo
 5-hour session, weekly, weekly-Opus — on demand, from inside a conversation.
 
 ```
-Claude usage — max · default_claude_max_20x
+Claude usage — Max
 
 5-hour session       ███████░░░  68%   resets in 1h 12m
 Weekly (all models)  ████░░░░░░  41%   resets in 3d 4h
-Weekly (Opus)        ██░░░░░░░░  18%   resets in 3d 4h
 ```
 
 ## Status — read this first
@@ -38,7 +37,38 @@ parameter — please open an issue or PR.** That's the one thing this project mo
 ## Requirements
 
 - Node.js 18+
-- A Claude **subscription** (Pro or Max). API-key billing is a different system — see Caveats.
+- A Claude **subscription** (Pro, Max, or Ultra). API-key billing is a different system — see Caveats.
+
+## Which windows exist
+
+Current as of December 2026. Anthropic changes these, so treat it as a snapshot:
+
+| Window | Applies to |
+|---|---|
+| 5-hour session | Pro, Max, Team seats. **Verified Ultra accounts have none.** |
+| Weekly (all models) | Every paid plan. Resets at a fixed time assigned to your account. |
+| Weekly (Fable) | Max and Ultra — a separate allowance drawing on the same weekly pool. |
+
+Notes on what changed recently, and what that means for this tool:
+
+- **Max 20x is now Ultra; Max 5x is now Max.** Internal identifiers still use the old
+  spellings (`default_claude_max_20x`), so the server maps them to current plan names for
+  display and passes anything unrecognized through untouched.
+- **Verified Ultra accounts have no 5-hour limit.** A missing 5-hour window is therefore
+  normal rather than a fault, and the output says so instead of leaving a silent gap. You
+  can confirm your own status in Settings → Usage: no "Current session" bar means verified.
+- **There is no separate weekly Opus limit.** An earlier version of this README showed one
+  in its example output. That was wrong — Anthropic's docs don't describe one, and across
+  231 `quotaLimits` records in real transcripts only `five_hour` and `seven_day` ever
+  appear. Opus draws on the ordinary weekly pool.
+- **Usage credits** can carry work past a cap, subject to a monthly spend limit, and the
+  history tool reports whether they were available when you were blocked.
+- A **"wrapping up"** allowance lets an in-progress response finish after the 5-hour limit
+  is hit, counting against your weekly total. It is rolling out gradually, and verified
+  Ultra accounts don't get it.
+
+Unlisted windows are not an error: any window the API returns is rendered with a generic
+label, so a new one will show up without a code change.
 
 ## Setup
 
@@ -127,7 +157,24 @@ This tool needs no authentication and works immediately after `npm install`.
 - Responses are cached for 20 seconds; pass `refresh: true` to bypass.
 - Probing this endpoint repeatedly will rate-limit you (`429`) independently of your
   subscription caps.
+- **Anthropic adjusts these limits and plan names at its discretion**, and has done so
+  repeatedly through 2026. Window labels and tier names here are a snapshot; the parser is
+  deliberately structural so a change degrades into a generically-labelled window rather
+  than a crash or a wrong number.
 - This is an unofficial project, not affiliated with or endorsed by Anthropic.
+
+## References
+
+Official pages this was checked against:
+
+- [How usage and length limits work](https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work)
+- [What is the Ultra plan?](https://support.claude.com/en/articles/17728952-what-is-the-ultra-plan)
+- [Use Claude Code with your Pro, Max, or Ultra plan](https://support.claude.com/en/articles/11145838-using-claude-code-with-your-pro-or-max-plan)
+- [Fable models on your plan](https://support.claude.com/en/articles/15424964-claude-fable-models-on-your-plan)
+- [Claude Code costs](https://code.claude.com/docs/en/costs)
+- [Pricing](https://claude.com/pricing)
+
+None of them document the `/api/oauth/usage` response shape — that remains reverse-engineered.
 
 ## Layout
 

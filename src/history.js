@@ -66,6 +66,9 @@ export function findRateLimitEvents({ sinceDays = 30, limit = 20 } = {}) {
         status: q.status ?? null,
         resetsAt: q.resetsAt ? new Date(q.resetsAt * 1000).toISOString() : null,
         isUsingOverage: q.isUsingOverage ?? null,
+        // Usage credits let work continue past a cap; these say whether that was available.
+        overageStatus: q.overageStatus ?? null,
+        overageDisabledReason: q.overageDisabledReason ?? null,
         project: relative(PROJECTS_DIR, file).split(sep)[0],
       });
     }
@@ -112,6 +115,11 @@ export function formatEvents({ scannedFiles, events, totalRaw }, sinceDays) {
       `• ${when}  [${e.rateLimitType ?? '?'}] ${e.status ?? '?'}${reset}` +
         `  ×${e.occurrences} (${where})`
     );
+    if (e.isUsingOverage) {
+      lines.push('    usage credits were carrying the request');
+    } else if (e.overageStatus === 'rejected') {
+      lines.push(`    no usage credits available${e.overageDisabledReason ? ` (${e.overageDisabledReason})` : ''}`);
+    }
   }
   lines.push('');
   lines.push('Note: only rejections are logged locally. Use get_usage_limits for current utilization.');

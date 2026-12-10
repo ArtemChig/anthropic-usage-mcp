@@ -57,14 +57,29 @@ export async function fetchUsage(token, { timeoutMs = 15000 } = {}) {
  * any nested object that carries window-like fields and lift it into a common form.
  * The raw payload is always returned alongside so nothing is silently dropped. */
 
+/* Only windows that are either documented by Anthropic or observed in real transcript
+ * data. `five_hour` and `seven_day` are the two that actually appear in Claude Code's
+ * own quotaLimits records. A separate weekly Fable limit is documented for Max and Ultra.
+ * Any key not listed here still renders, via a generic de-underscored label — so guessing
+ * extra keys here buys nothing and risks implying windows that do not exist. */
 const LABELS = {
   five_hour: '5-hour session',
   seven_day: 'Weekly (all models)',
-  seven_day_opus: 'Weekly (Opus)',
-  seven_day_sonnet: 'Weekly (Sonnet)',
-  seven_day_oauth_apps: 'Weekly (OAuth apps)',
+  seven_day_fable: 'Weekly (Fable)',
   monthly: 'Monthly',
 };
+
+/* Anthropic renamed the subscription tiers in October 2026 (Max 20x became Ultra, Max 5x
+ * became Max), but internal identifiers still use the old spellings, so map for display
+ * and fall back to whatever the API actually sent. */
+const TIER_NAMES = {
+  default_claude_max_20x: 'Ultra',
+  default_claude_max_5x: 'Max',
+  default_claude_pro: 'Pro',
+  default_claude_free: 'Free',
+};
+
+export const displayTier = (tier) => (tier ? (TIER_NAMES[tier] ?? tier) : null);
 
 const UTIL_KEYS = ['utilization', 'used_percent', 'percent_used', 'usage_percent', 'used_pct', 'percentage'];
 const RESET_KEYS = ['resets_at', 'resetsAt', 'reset_at', 'resetAt', 'expires_at', 'resets'];
@@ -169,12 +184,11 @@ export function formatUsage({ windows, raw }, meta = {}) {
   const lines = [];
 
   // Prefer plan details from the response itself; fall back to whatever the caller knew.
-  const who = [
-    raw?.subscription_type ?? raw?.subscriptionType ?? meta.subscriptionType,
-    raw?.rate_limit_tier ?? raw?.rateLimitTier ?? meta.rateLimitTier,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const subType = raw?.subscription_type ?? raw?.subscriptionType ?? meta.subscriptionType;
+  const tierName = displayTier(raw?.rate_limit_tier ?? raw?.rateLimitTier ?? meta.rateLimitTier);
+  // The tier name often restates the subscription type ("max" + "Max"); prefer the tier's casing.
+  const sameThing = String(tierName ?? '').toLowerCase() === String(subType ?? '').toLowerCase();
+  const who = (sameThing ? [tierName] : [subType, tierName]).filter(Boolean).join(' · ');
   lines.push(`Claude usage${who ? ` — ${who}` : ''}`);
   lines.push(`Checked ${new Date(now).toISOString()}`);
   lines.push('');
@@ -200,6 +214,15 @@ export function formatUsage({ windows, raw }, meta = {}) {
     if (highest && highest.utilizationPct >= 80) {
       lines.push('');
       lines.push(`⚠ ${highest.label} is at ${Math.round(highest.utilizationPct)}% — close to the cap.`);
+    }
+
+    // A missing 5-hour window is expected on a verified Ultra account rather than a fault,
+    // so say which it is instead of leaving a silent gap in the list.
+    if (!windows.some((w) => w.key === 'five_hour')) {
+      lines.push('');
+      lines.push(
+        'No 5-hour window reported. Verified Ultra accounts have none; on Pro, Max or a Team seat this would be unexpected.'
+      );
     }
   }
 

@@ -1,6 +1,6 @@
 {
   "name": "anthropic-usage-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server exposing your Claude subscription 5-hour and weekly rate-limit windows to Claude.",
   "type": "module",
   "main": "src/index.js",
