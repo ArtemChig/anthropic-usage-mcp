@@ -30,7 +30,10 @@ const b64url = (buf) =>
 export function createPkce() {
   const verifier = b64url(randomBytes(32));
   const challenge = b64url(createHash('sha256').update(verifier).digest());
-  return { verifier, challenge, state: b64url(randomBytes(16)) };
+  // 32 bytes -> 43 base64url chars, the same shape Claude Code sends. Confirmed by A/B
+  // test: a 16-byte (22-char) state is rejected with "Invalid request format", while the
+  // identical request with a 43-char state reaches the consent page.
+  return { verifier, challenge, state: b64url(randomBytes(32)) };
 }
 
 export function buildAuthorizeUrl({ challenge, state }) {

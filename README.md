@@ -15,22 +15,26 @@ Weekly (all models)  ████░░░░░░  41%   resets in 3d 4h
 | Part | State |
 |---|---|
 | `get_rate_limit_history` | **Working and verified** against real transcript data. |
-| `get_usage_limits` | **Unverified end-to-end.** See below. |
+| `get_usage_limits` | Login's authorize step **verified**; token exchange and usage call **not yet run end-to-end**. See below. |
 
 The usage endpoint and its scope requirement are confirmed. The OAuth parameters are no
 longer guesses either — they were read directly out of Claude Code's own bundled OAuth
 config, which defines `CLAUDE_AI_AUTHORIZE_URL`, `TOKEN_URL`, `MANUAL_REDIRECT_URL` and
 `CLIENT_ID`, and the request is now assembled exactly the way Claude Code assembles it.
 
-What remains unconfirmed is a completed login. The authorize URL redirects to `claude.ai`,
-which sits behind Cloudflare's bot challenge, so the flow can only be exercised by a human
-in a browser — not validated by script.
+The **authorize step is verified** in a real browser: a signed-in account reaches the
+consent page and receives an authorization code. What remains unconfirmed is the rest of
+the chain — exchanging that code for tokens, and the first real call to the usage
+endpoint. Both follow Claude Code's own request shapes, but neither has run end-to-end yet.
+(The authorize URL redirects to `claude.ai`, which serves Cloudflare's bot challenge to
+scripts, so this can only be tested by a human in a browser.)
 
-> **Earlier versions of this project shipped a broken login.** v0.2.0 and below pointed at
-> `console.anthropic.com` for the redirect URI and token endpoint. That domain has since
-> moved to `platform.claude.com`, and the stale redirect URI is no longer registered for
-> this client, so authorization failed with **"Invalid request format."** If you hit that,
-> update to v0.3.0.
+> **v0.3.0 and earlier shipped a broken login** that failed with **"Invalid request
+> format."** The cause was the OAuth `state` parameter: it was 22 characters, and the
+> authorize page only accepts the 43-character shape Claude Code sends. This was found by
+> A/B testing in a browser — Claude Code's own URL passed, ours failed, and the identical
+> request with only a 43-character `state` passed. (v0.3.0's notes blamed the redirect
+> URI; that was wrong.) Update to v0.3.1.
 
 **If you complete a login — or have to correct a parameter — please open an issue or PR.**
 Every OAuth parameter stays env-overridable so you can work around a change without
