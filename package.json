@@ -1,0 +1,46 @@
+{
+  "name": "anthropic-usage-mcp",
+  "version": "0.1.0",
+  "description": "MCP server exposing your Claude subscription 5-hour and weekly rate-limit windows to Claude.",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": {
+    "anthropic-usage-mcp": "src/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^4.0.0"
+  },
+  "scripts": {
+    "login": "node scripts/login.mjs",
+    "test": "node scripts/smoke-test.mjs",
+    "start": "node src/index.js"
+  },
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "claude-code",
+    "anthropic",
+    "rate-limit",
+    "usage"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtemChig/anthropic-usage-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ArtemChig/anthropic-usage-mcp/issues"
+  },
+  "homepage": "https://github.com/ArtemChig/anthropic-usage-mcp#readme",
+  "files": [
+    "src",
+    "scripts",
+    "README.md",
+    "LICENSE"
+  ]
+}
