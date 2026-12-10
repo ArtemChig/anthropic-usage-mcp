@@ -1,19 +1,26 @@
 import { createHash, randomBytes } from 'node:crypto';
 
-/* Every OAuth parameter is env-overridable. These defaults are inferred from Claude Code's
- * own login flow rather than from published documentation, so being able to correct one
- * without editing source matters. */
+/* Every OAuth parameter is env-overridable, but these defaults are no longer guesses:
+ * they were read out of Claude Code's own bundled OAuth config, which defines
+ *   CLAUDE_AI_AUTHORIZE_URL, TOKEN_URL, MANUAL_REDIRECT_URL, CLIENT_ID
+ * Subscription (claude.ai) logins go through claude.com/cai/oauth/authorize; the
+ * platform.claude.com/oauth/authorize endpoint is for Console/API accounts and will
+ * reject a subscription login with "Invalid request format". */
 export const AUTHORIZE_URL =
-  process.env.ANTHROPIC_OAUTH_AUTHORIZE_URL || 'https://claude.ai/oauth/authorize';
+  process.env.ANTHROPIC_OAUTH_AUTHORIZE_URL || 'https://claude.com/cai/oauth/authorize';
 export const TOKEN_URL =
-  process.env.ANTHROPIC_OAUTH_TOKEN_URL || 'https://console.anthropic.com/v1/oauth/token';
+  process.env.ANTHROPIC_OAUTH_TOKEN_URL || 'https://platform.claude.com/v1/oauth/token';
 export const CLIENT_ID =
   process.env.ANTHROPIC_OAUTH_CLIENT_ID || '9d1c250a-e61b-44d9-88ed-5944d1962f5e';
+/* The redirect for the paste-the-code flow. The alternative in Claude Code is a loopback
+ * listener at http://localhost:<port>/callback. */
 export const REDIRECT_URI =
-  process.env.ANTHROPIC_OAUTH_REDIRECT_URI || 'https://console.anthropic.com/oauth/code/callback';
-/* user:profile is the scope the usage endpoint demands; user:inference keeps the token
- * useful for anything else. `claude setup-token` omits user:profile, which is why it fails. */
-export const SCOPES = process.env.ANTHROPIC_OAUTH_SCOPES || 'user:profile user:inference';
+  process.env.ANTHROPIC_OAUTH_REDIRECT_URI || 'https://platform.claude.com/oauth/code/callback';
+/* The exact scope set Claude Code requests. user:profile is the one the usage endpoint
+ * demands, and the one `claude setup-token` omits — which is why that token gets a 403. */
+export const SCOPES =
+  process.env.ANTHROPIC_OAUTH_SCOPES ||
+  'user:profile user:inference user:sessions:claude_code user:mcp_servers';
 
 export class OAuthError extends Error {}
 
@@ -109,6 +116,8 @@ export async function refreshTokens(credential) {
       grant_type: 'refresh_token',
       refresh_token: credential.refreshToken,
       client_id: CLIENT_ID,
+      // Claude Code sends the scope set on refresh too; match it.
+      scope: (credential.scopes ?? SCOPES.split(' ')).join(' '),
     },
     'Token refresh'
   );

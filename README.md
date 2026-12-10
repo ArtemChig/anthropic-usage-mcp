@@ -17,15 +17,24 @@ Weekly (all models)  ████░░░░░░  41%   resets in 3d 4h
 | `get_rate_limit_history` | **Working and verified** against real transcript data. |
 | `get_usage_limits` | **Unverified end-to-end.** See below. |
 
-The usage endpoint and its scope requirement are confirmed. What is *not* confirmed is the
-OAuth login flow: its client ID, authorize URL and redirect URI are **inferred from Claude
-Code's own behavior, not from published documentation**, and no one has yet completed a
-login with them. The authorize URL sits behind Cloudflare's bot challenge, so it cannot be
-validated by script — only by a human in a browser.
+The usage endpoint and its scope requirement are confirmed. The OAuth parameters are no
+longer guesses either — they were read directly out of Claude Code's own bundled OAuth
+config, which defines `CLAUDE_AI_AUTHORIZE_URL`, `TOKEN_URL`, `MANUAL_REDIRECT_URL` and
+`CLIENT_ID`, and the request is now assembled exactly the way Claude Code assembles it.
 
-So: `npm run login` may work first try, or may need a corrected parameter. Every OAuth
-parameter is env-overridable precisely for that reason. **If you get it working — or fix a
-parameter — please open an issue or PR.** That's the one thing this project most needs.
+What remains unconfirmed is a completed login. The authorize URL redirects to `claude.ai`,
+which sits behind Cloudflare's bot challenge, so the flow can only be exercised by a human
+in a browser — not validated by script.
+
+> **Earlier versions of this project shipped a broken login.** v0.2.0 and below pointed at
+> `console.anthropic.com` for the redirect URI and token endpoint. That domain has since
+> moved to `platform.claude.com`, and the stale redirect URI is no longer registered for
+> this client, so authorization failed with **"Invalid request format."** If you hit that,
+> update to v0.3.0.
+
+**If you complete a login — or have to correct a parameter — please open an issue or PR.**
+Every OAuth parameter stays env-overridable so you can work around a change without
+touching source.
 
 ## Tools
 
@@ -121,15 +130,20 @@ writes `~/.claude/.credentials.json`**.
 Concurrent refreshes are serialized, since rotation would otherwise let two simultaneous
 tool calls invalidate each other's token.
 
+One trap worth naming: Anthropic runs **two** authorize endpoints. Subscription logins go
+through `https://claude.com/cai/oauth/authorize` (which 307-redirects to `claude.ai`),
+while `https://platform.claude.com/oauth/authorize` is for Console/API accounts. Sending a
+subscription login to the Console endpoint fails. The token endpoint is shared.
+
 ### Environment overrides
 
 | Variable | Default |
 |---|---|
-| `ANTHROPIC_OAUTH_AUTHORIZE_URL` | `https://claude.ai/oauth/authorize` |
-| `ANTHROPIC_OAUTH_TOKEN_URL` | `https://console.anthropic.com/v1/oauth/token` |
+| `ANTHROPIC_OAUTH_AUTHORIZE_URL` | `https://claude.com/cai/oauth/authorize` |
+| `ANTHROPIC_OAUTH_TOKEN_URL` | `https://platform.claude.com/v1/oauth/token` |
 | `ANTHROPIC_OAUTH_CLIENT_ID` | Claude Code's public client ID |
-| `ANTHROPIC_OAUTH_REDIRECT_URI` | `https://console.anthropic.com/oauth/code/callback` |
-| `ANTHROPIC_OAUTH_SCOPES` | `user:profile user:inference` |
+| `ANTHROPIC_OAUTH_REDIRECT_URI` | `https://platform.claude.com/oauth/code/callback` |
+| `ANTHROPIC_OAUTH_SCOPES` | `user:profile user:inference user:sessions:claude_code user:mcp_servers` |
 | `ANTHROPIC_USAGE_STORE` | `~/.anthropic-usage-mcp/credentials.json` |
 | `ANTHROPIC_USAGE_TOKEN` | — (bypasses the store entirely; for testing) |
 | `ANTHROPIC_USAGE_API_BASE` | `https://api.anthropic.com` |
